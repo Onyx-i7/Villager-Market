@@ -32,13 +32,6 @@ public class Config {
             "Maximum vertical search radius"
         );
 
-        enableSorting = config.getBoolean(
-            "enableSorting",
-            Configuration.CATEGORY_GENERAL,
-            true,
-            "Enable advanced sorting options in the GUI"
-        );
-
         showUnavailableTrades = config.getBoolean(
             "showUnavailableTrades",
             Configuration.CATEGORY_GENERAL,
