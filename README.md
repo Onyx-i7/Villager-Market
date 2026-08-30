@@ -10,6 +10,6 @@ This fork fixes unreported bugs in the original mod, including the NBT error. It
 
 ## Future Roadmap
 
-- Add compatibility with mods like Game Stage and others
+- [ ] Add compatibility with mods like Game Stage and others
 
 This is my current plan, but if you have any other ideas, let me know and I’ll see if I can add them in a future update
