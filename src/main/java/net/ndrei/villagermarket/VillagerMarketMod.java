@@ -1,8 +1,12 @@
 package net.ndrei.villagermarket;
 
+import net.ndrei.villagermarket.Config;
+
 import java.util.List;
+
 import com.google.common.collect.Lists;
 import org.apache.logging.log4j.Logger;
+
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
@@ -30,13 +34,8 @@ public class VillagerMarketMod {
 
     public static CreativeTabs creativeTab = new CreativeTabs("villager_market") {
         @Override
-        public ItemStack getIconItemStack() {
+        public ItemStack createIcon() {
             return new ItemStack(Item.getItemFromBlock(VillagerMarketMod.villagerMarket));
-        }
-
-        @Override
-        public ItemStack getTabIconItem() {
-            return this.getIconItemStack();
         }
     };
 
@@ -51,19 +50,15 @@ public class VillagerMarketMod {
         MinecraftForge.EVENT_BUS.register(new VillagerMarketEvents());
         VillagerMarketMod.villagerMarket = new VillagerMarketBlock();
 
-//        VillagerMarketMod.villagerMarket = new VillagerMarketBlock();
-//        VillagerMarketMod.villagerMarket.register();
-//        VillagerMarketMod.villagerMarket.setCreativeTab(VillagerMarketMod.creativeTab);
-//
-//        if (event.getSide() == Side.CLIENT) {
-//            VillagerMarketMod.villagerMarket.registerRenderer();
-//        }
+        Config.init(event);
 
         NetworkRegistry.INSTANCE.registerGuiHandler(VillagerMarketMod.instance, new VillagerMarketGuiHandler());
 
         this.networkWrapper = new SimpleNetworkWrapper("VM|GUI");
         this.networkWrapper.registerMessage(VillagerMarketNetwork.ClientHandler.class, VillagerMarketPacketClient.class, 0, Side.CLIENT);
         this.networkWrapper.registerMessage(VillagerMarketNetwork.ServerHandler.class, VillagerMarketPacketServer.class, 1, Side.SERVER);
+
+        logger.info("Villager Market Continued initialized.");
     }
 
     static List<ItemStack> getCombinedInventory(IInventory inventory) {
@@ -76,7 +71,7 @@ public class VillagerMarketMod {
 
             ItemStack match = null;
             for (ItemStack existing : list) {
-                if (existing.getItem() == stack.getItem()) {
+                if (existing.isItemEqual(stack) && ItemStack.areItemStackTagsEqual(existing, stack)) {
                     match = existing;
                     break;
                 }
@@ -98,7 +93,7 @@ public class VillagerMarketMod {
         int taken = 0;
         for (int i = 0; i < inventory.getSizeInventory(); i++) {
             ItemStack temp = inventory.getStackInSlot(i);
-            if (temp.isEmpty() || (temp.getItem() != stack.getItem())) {
+            if (temp.isEmpty() || !temp.isItemEqual(stack) || !ItemStack.areItemStackTagsEqual(temp, stack)) {
                 continue;
             }
 
@@ -122,7 +117,7 @@ public class VillagerMarketMod {
         int amount = 0;
         if (!stack.isEmpty() && (stacks != null)) {
             for (ItemStack s : stacks) {
-                if (s.isItemEqual(stack)) {
+                if (s.isItemEqual(stack) && ItemStack.areItemStackTagsEqual(s, stack)) {
                     amount += s.getCount();
                     if (isCombined) {
                         break;
@@ -137,14 +132,20 @@ public class VillagerMarketMod {
     }
 
     static void sendMessageToServer(NBTTagCompound message) {
-        VillagerMarketMod.instance.networkWrapper.sendToServer(new VillagerMarketPacketServer(message));
+        if (VillagerMarketMod.instance != null && VillagerMarketMod.instance.networkWrapper != null) {
+            VillagerMarketMod.instance.networkWrapper.sendToServer(new VillagerMarketPacketServer(message));
+        }
     }
 
     static void sendMessageToClient(NBTTagCompound message, EntityPlayerMP player) {
-        VillagerMarketMod.instance.networkWrapper.sendTo(new VillagerMarketPacketClient(message), player);
+        if (VillagerMarketMod.instance != null && VillagerMarketMod.instance.networkWrapper != null && player != null) {
+            VillagerMarketMod.instance.networkWrapper.sendTo(new VillagerMarketPacketClient(message), player);
+        }
     }
 
     static void sendMessageToClient(VillagerMarketPacketClient message, EntityPlayerMP player) {
-        VillagerMarketMod.instance.networkWrapper.sendTo(message, player);
+        if (VillagerMarketMod.instance != null && VillagerMarketMod.instance.networkWrapper != null && player != null) {
+            VillagerMarketMod.instance.networkWrapper.sendTo(message, player);
+        }
     }
 }

@@ -1,17 +1,13 @@
-package net.ndrei.villagermarket;
+package net.ndrei.villagermarket.handler;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraftforge.client.event.ModelRegistryEvent;
 import net.minecraftforge.event.RegistryEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
 
-/**
- * Created by CF on 2017-07-09.
- */
 public class VillagerMarketEvents {
+
     @SubscribeEvent
     public void registerBlocks(RegistryEvent.Register<Block> ev) {
         VillagerMarketMod.villagerMarket.registerBlock(ev.getRegistry());
@@ -24,7 +20,6 @@ public class VillagerMarketEvents {
     }
 
     @SubscribeEvent
-    @SideOnly(Side.CLIENT)
     public void registerModels(ModelRegistryEvent ev) {
         VillagerMarketMod.villagerMarket.registerRenderer();
     }

@@ -1,2 +1,3 @@
-tile.villagermarket_villager_market.name=Villager Market
+tile.villagermarket.villager_market.name=Villager Market
+tile.villagermarket.villager_market.desc=A block that shows all villager trades within range
 itemGroup.villager_market=Villager Market

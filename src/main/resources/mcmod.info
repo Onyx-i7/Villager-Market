@@ -1,16 +1,20 @@
 [
-{
-  "modid": "villagermarket",
-  "name": "Villager Market",
-  "description": "A villager market mod.",
-  "version": "${version}",
-  "mcversion": "${mcversion}",
-  "url": "",
-  "updateUrl": "",
-  "authorList": ["Face_of_Cat"],
-  "credits": "The Forge and FML guys, SDUBZ and my mom",
-  "logoFile": "",
-  "screenshots": [],
-  "dependencies": []
-}
+    {
+        "modid": "villagermarket",
+        "name": "Villager Market Continued",
+        "description": "This fork fixes unreported bugs in the original mod, the NBT bug has also been fixed, and it includes some optimizations compared to the original mod\n\nIf you'd like a feature added to this mod, please open an issue on GitHub or leave a comment on CurseForge explaining the feature. When I see it, I'll add it in a future update",
+        "version": "${version}",
+        "mcversion": "1.12.2",
+        "url": "",
+        "updateUrl": "",
+        "updateJSON": "",
+        "authorList": [
+            "Face_of_Cat",
+            "Onyx_i7"
+        ],
+        "credits": "Credit to Luke616 (creator of the Magiculture 2 Modpack) for creating the vanilla-style block and GUI textures, and to the original creators of this mod for creating it",
+        "logoFile": "",
+        "screenshots": [],
+        "dependencies": []
+    }
 ]

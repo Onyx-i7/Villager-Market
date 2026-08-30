@@ -1,4 +1,4 @@
-package net.ndrei.villagermarket;
+package net.ndrei.villagermarket.gui;
 
 import com.google.common.collect.Lists;
 import net.minecraft.client.gui.GuiButton;
@@ -13,18 +13,19 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.village.MerchantRecipe;
 import net.minecraftforge.fml.client.GuiScrollingList;
+import net.ndrei.villagermarket.Constants;
+import net.ndrei.villagermarket.VillagerMarketMod;
 import org.lwjgl.input.Mouse;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 
-/**
- * Created by CF on 2017-02-21.
- */
 public class VillagerMarketScreen extends GuiContainer {
-    public static final ResourceLocation BACKGROUND = new ResourceLocation(Constants.MOD_ID, "textures/gui/gui.png");
+    public static final ResourceLocation BACKGROUND =
+            new ResourceLocation(Constants.MOD_ID, "textures/gui/gui.png");
 
-    private VillagerMarketContainer container;
+    private final VillagerMarketContainer container;
 
     private GuiScrollingList list;
     private GuiScrollingList listRecipes;
@@ -38,6 +39,12 @@ public class VillagerMarketScreen extends GuiContainer {
     private GuiButton btnOnce, btnMax;
 
     private List<ItemStackSlotInfo> drawnStacks;
+
+    private List<VillagerMarketContainer.MerchantRecipeInfo> cachedRecipes;
+    private List<ItemStack> cachedInventory;
+    private String cachedFilter;
+    private boolean cachedShowAll;
+
     private class ItemStackSlotInfo {
         final ItemStack stack;
         final int x;
@@ -49,32 +56,61 @@ public class VillagerMarketScreen extends GuiContainer {
             this.y = y;
         }
 
-        int r() {
-            return this.x + 16;
-        }
-
-        int b() {
-            return this.y + 16;
-        }
+        int r() { return this.x + 16; }
+        int b() { return this.y + 16; }
     }
 
     public VillagerMarketScreen(VillagerMarketContainer container) {
         super(container);
-
         this.container = container;
-
         super.xSize = 256;
         super.ySize = 209;
     }
 
+    private void invalidateCache() {
+        this.cachedRecipes = null;
+        this.cachedInventory = null;
+        this.cachedFilter = null;
+    }
+
+    private List<ItemStack> getCachedInventory() {
+        if (this.cachedInventory == null) {
+            this.cachedInventory = this.container.getPlayerInventory();
+        }
+        return this.cachedInventory;
+    }
+
+    private List<VillagerMarketContainer.MerchantRecipeInfo> getCachedRecipes() {
+        if (this.cachedRecipes == null
+                || !Objects.equals(this.cachedFilter, this.selectedVillagerType)
+                || this.cachedShowAll != this.showAllRecipes) {
+
+            List<VillagerMarketContainer.MerchantRecipeInfo> recipes = Lists.newArrayList();
+            List<ItemStack> inventory = getCachedInventory();
+
+            for (VillagerMarketContainer.MerchantRecipeInfo recipe :
+                    this.container.getRecipes(this.selectedVillagerType)) {
+                if (!this.showAllRecipes && (0 == recipe.getUses(inventory, true))) {
+                    continue;
+                }
+                recipes.add(recipe);
+            }
+
+            this.cachedRecipes = recipes;
+            this.cachedFilter = this.selectedVillagerType;
+            this.cachedShowAll = this.showAllRecipes;
+        }
+        return this.cachedRecipes;
+    }
+
     void readServerCompound(NBTTagCompound compound) {
         this.container.readServerCompound(compound);
+        invalidateCache();
 
         if (this.currentRecipe != null) {
-            // update current recipe
             VillagerMarketContainer.MerchantRecipeInfo info = this.currentRecipe;
             this.setCurrentRecipe(null);
-            for(VillagerMarketContainer.MerchantRecipeInfo mri : this.container.getRecipes("")) {
+            for (VillagerMarketContainer.MerchantRecipeInfo mri : this.container.getRecipes("")) {
                 if ((mri.villagerId == info.villagerId) && (mri.recipeIndex == info.recipeIndex)) {
                     if (!mri.recipe.isRecipeDisabled() && (mri.getMaxUses() > 0)) {
                         this.setCurrentRecipe(mri);
@@ -89,13 +125,14 @@ public class VillagerMarketScreen extends GuiContainer {
     public void initGui() {
         super.initGui();
 
-        int guiWidth = super.xSize;
-        int guiHeight = super.ySize;
+        int guiTop = super.guiTop;
+        int guiLeft = super.guiLeft;
 
-        int guiTop = super.guiTop; // (this.height - guiHeight) / 2;
-        int guiLeft = super.guiLeft; // (this.width - guiWidth) / 2;
+        this.list = new GuiScrollingList(this.mc, 88, 140,
+                guiTop + 6, guiTop + 146, guiLeft + 6,
+                this.fontRenderer.FONT_HEIGHT + 2,
+                this.width, this.height) {
 
-        this.list = new GuiScrollingList(this.mc, 88, 140, guiTop + 5 + 1, guiTop + 140 + 5 + 1, guiLeft + 5 + 1, this.fontRenderer.FONT_HEIGHT + 2, this.width, this.height) {
             private int selected = 0;
 
             @Override
@@ -113,6 +150,7 @@ public class VillagerMarketScreen extends GuiContainer {
                 } else {
                     VillagerMarketScreen.this.selectedVillagerType = "";
                 }
+                VillagerMarketScreen.this.invalidateCache();
             }
 
             @Override
@@ -121,16 +159,15 @@ public class VillagerMarketScreen extends GuiContainer {
             }
 
             @Override
-            protected void drawBackground() {
-            }
+            protected void drawBackground() { }
 
             @Override
-            protected void drawSlot(int slotIdx, int entryRight, int slotTop, int slotBuffer, Tessellator tess) {
-                if (slotIdx == this.selectedIndex) {
-                    GlStateManager.color(0.4f, 0.4f, 0.4f);
-                } else {
-                    GlStateManager.color(1.0f, 1.0f, 1.0f);
-                }
+            protected void drawSlot(int slotIdx, int entryRight, int slotTop,
+                                     int slotBuffer, Tessellator tess) {
+                GlStateManager.color(
+                        (slotIdx == this.selectedIndex) ? 0.4f : 1.0f,
+                        (slotIdx == this.selectedIndex) ? 0.4f : 1.0f,
+                        (slotIdx == this.selectedIndex) ? 0.4f : 1.0f);
 
                 String[] types = VillagerMarketScreen.this.container.getVillagerTypes();
                 if ((types != null) && (slotIdx > 0) && (slotIdx <= types.length)) {
@@ -142,25 +179,29 @@ public class VillagerMarketScreen extends GuiContainer {
                 }
 
                 if (slotIdx == this.selectedIndex) {
-                    // reset color change
                     GlStateManager.color(1.0f, 1.0f, 1.0f);
                 }
             }
         };
-        this.listRecipes = new GuiScrollingList(this.mc, 149, 165, guiTop + 5 + 1, guiTop + 165 + 5 + 1, guiLeft + 90 + 5 + 5 + 1, 28, this.width, this.height) {
+
+        this.listRecipes = new GuiScrollingList(this.mc, 149, 165,
+                guiTop + 6, guiTop + 171, guiLeft + 101,
+                28, this.width, this.height) {
+
             @Override
             protected int getSize() {
-                List<VillagerMarketContainer.MerchantRecipeInfo> recipes = VillagerMarketScreen.this.getRecipes();
+                List<VillagerMarketContainer.MerchantRecipeInfo> recipes =
+                        VillagerMarketScreen.this.getCachedRecipes();
                 return (recipes == null) ? 0 : recipes.size();
             }
 
             @Override
             protected void elementClicked(int index, boolean doubleClick) {
-                List<VillagerMarketContainer.MerchantRecipeInfo> recipes = VillagerMarketScreen.this.getRecipes();
+                List<VillagerMarketContainer.MerchantRecipeInfo> recipes =
+                        VillagerMarketScreen.this.getCachedRecipes();
                 if ((recipes != null) && (index >= 0) && (index < recipes.size())) {
                     VillagerMarketScreen.this.setCurrentRecipe(recipes.get(index));
-                }
-                else {
+                } else {
                     VillagerMarketScreen.this.setCurrentRecipe(null);
                 }
             }
@@ -171,22 +212,22 @@ public class VillagerMarketScreen extends GuiContainer {
             }
 
             @Override
-            protected void drawBackground() {
-            }
+            protected void drawBackground() { }
 
             @Override
-            protected void drawSlot(int slotIdx, int entryRight, int slotTop, int slotBuffer, Tessellator tess) {
-                if (slotIdx == this.selectedIndex) {
-                    GlStateManager.color(0.4f, 0.4f, 0.4f);
-                } else {
-                    GlStateManager.color(1.0f, 1.0f, 1.0f);
-                }
+            protected void drawSlot(int slotIdx, int entryRight, int slotTop,
+                                     int slotBuffer, Tessellator tess) {
+                GlStateManager.color(1.0f, 1.0f, 1.0f);
 
-                VillagerMarketScreen.this.mc.getTextureManager().bindTexture(VillagerMarketScreen.BACKGROUND);
-                VillagerMarketScreen.this.drawTexturedModalRect(this.left, slotTop, 2, 226, 151, 28);
+                VillagerMarketScreen.this.mc.getTextureManager()
+                        .bindTexture(VillagerMarketScreen.BACKGROUND);
+                VillagerMarketScreen.this.drawTexturedModalRect(
+                        this.left, slotTop, 2, 226, 151, 28);
 
-                List<VillagerMarketContainer.MerchantRecipeInfo> recipes = VillagerMarketScreen.this.getRecipes();
-                List<ItemStack> inventory = VillagerMarketScreen.this.container.getPlayerInventory();
+                List<VillagerMarketContainer.MerchantRecipeInfo> recipes =
+                        VillagerMarketScreen.this.getCachedRecipes();
+                List<ItemStack> inventory = VillagerMarketScreen.this.getCachedInventory();
+
                 if ((recipes != null) && (slotIdx >= 0) && (slotIdx < recipes.size())) {
                     VillagerMarketContainer.MerchantRecipeInfo recipeInfo = recipes.get(slotIdx);
                     MerchantRecipe recipe = recipeInfo.recipe;
@@ -195,26 +236,30 @@ public class VillagerMarketScreen extends GuiContainer {
                     GlStateManager.pushMatrix();
                     GlStateManager.enableDepth();
 
-                    VillagerMarketScreen.this.drawItemStack(recipe.getItemToBuy(), this.left + 5, slotTop + 5);
-                    VillagerMarketScreen.this.drawItemStack(recipe.getSecondItemToBuy(), this.left + 30, slotTop + 5);
-                    VillagerMarketScreen.this.drawItemStack(recipe.getItemToSell(), this.left + 73, slotTop + 5);
+                    VillagerMarketScreen.this.drawItemStack(
+                            recipe.getItemToBuy(), this.left + 5, slotTop + 5);
+                    VillagerMarketScreen.this.drawItemStack(
+                            recipe.getSecondItemToBuy(), this.left + 30, slotTop + 5);
+                    VillagerMarketScreen.this.drawItemStack(
+                            recipe.getItemToSell(), this.left + 73, slotTop + 5);
 
                     GlStateManager.popMatrix();
                     RenderHelper.disableStandardItemLighting();
 
-                    int times = VillagerMarketMod.getAmountOf(inventory, recipe.getItemToBuy(), true, true);
+                    int times = VillagerMarketMod.getAmountOf(
+                            inventory, recipe.getItemToBuy(), true, true);
                     if (recipe.hasSecondItemToBuy()) {
-                        times = Math.min(times, VillagerMarketMod.getAmountOf(inventory, recipe.getSecondItemToBuy(), true, true));
+                        times = Math.min(times, VillagerMarketMod.getAmountOf(
+                                inventory, recipe.getSecondItemToBuy(), true, true));
                     }
 
-                    VillagerMarketScreen.this.drawString(VillagerMarketScreen.this.fontRenderer,
-                            "[" + String.valueOf(times) + " / " + String.valueOf(recipeInfo.getMaxUses()) + "]",
-                            this.left + 1 + 100, slotTop + (this.slotHeight - VillagerMarketScreen.this.fontRenderer.FONT_HEIGHT) / 2, 0xFFFFFF);
-                }
-
-                if (slotIdx == this.selectedIndex) {
-                    // reset color change
-                    GlStateManager.color(1.0f, 1.0f, 1.0f);
+                    VillagerMarketScreen.this.drawString(
+                            VillagerMarketScreen.this.fontRenderer,
+                            "[" + times + " / " + recipeInfo.getMaxUses() + "]",
+                            this.left + 101,
+                            slotTop + (this.slotHeight -
+                                    VillagerMarketScreen.this.fontRenderer.FONT_HEIGHT) / 2,
+                            0xFFFFFF);
                 }
             }
         };
@@ -223,17 +268,16 @@ public class VillagerMarketScreen extends GuiContainer {
             @Override
             public void setEntryValue(int id, boolean value) {
                 if (id == 42) {
-                    /*VillagerMarketScreen.this.btn.setValue(*/VillagerMarketScreen.this.showAllRecipes = value/*)*/;
+                    VillagerMarketScreen.this.showAllRecipes = value;
+                    VillagerMarketScreen.this.invalidateCache();
                 }
             }
 
             @Override
-            public void setEntryValue(int id, float value) {
-            }
+            public void setEntryValue(int id, float value) { }
 
             @Override
-            public void setEntryValue(int id, String value) {
-            }
+            public void setEntryValue(int id, String value) { }
         }, 42, guiLeft + 5, guiTop + 152, "Show All", true);
         this.btn.setWidth(90);
         this.addButton(this.btn);
@@ -242,12 +286,9 @@ public class VillagerMarketScreen extends GuiContainer {
         this.btnOnce.visible = false;
         this.addButton(this.btnOnce);
 
-        this.btnMax = new GuiButton(4202, guiLeft + 196, guiTop + 180, 35, 20, "x 10");
+        this.btnMax = new GuiButton(4202, guiLeft + 196, guiTop + 180, 35, 20, "Max");
         this.btnMax.visible = false;
         this.addButton(this.btnMax);
-
-//        this.guiLeft = guiLeft;
-//        this.guiTop = guiTop;
     }
 
     @Override
@@ -256,69 +297,42 @@ public class VillagerMarketScreen extends GuiContainer {
             return;
         }
 
-        MerchantRecipe recipe = this.currentRecipe.recipe;
-        List<ItemStack> inventory = this.container.getPlayerInventory();
         NBTTagCompound compound = new NBTTagCompound();
         if (button.id == 4201) {
-            // handle 'once' click
-            // this.currentRecipe.useRecipe(1);
-            compound.setInteger("uses", 1);
-        }
-        else if (button.id == 4202) {
-            // handle 'max' click
-            // this.currentRecipe.useRecipe(this.currentRecipe.getMaxUses());
-            compound.setInteger("uses", this.currentRecipe.getMaxUses());
+            compound.setInteger(Constants.NBT_KEY_USES, 1);
+        } else if (button.id == 4202) {
+            compound.setInteger(Constants.NBT_KEY_USES, this.currentRecipe.getMaxUses());
         }
 
         if (compound.getSize() > 0) {
-            compound.setInteger("villagerId", this.currentRecipe.villagerId);
-            compound.setInteger("recipeId", this.currentRecipe.recipeIndex);
+            compound.setInteger(Constants.NBT_KEY_VILLAGER_ID, this.currentRecipe.villagerId);
+            compound.setInteger(Constants.NBT_KEY_RECIPE_ID, this.currentRecipe.recipeIndex);
             VillagerMarketMod.sendMessageToServer(compound);
+            invalidateCache();
         }
     }
 
     private void setCurrentRecipe(VillagerMarketContainer.MerchantRecipeInfo recipeInfo) {
-        if (null != (this.currentRecipe = recipeInfo)) {
-            this.btnOnce.visible = true;
-            this.btnMax.visible = true;
-        }
-        else {
-            this.btnOnce.visible = false;
-            this.btnMax.visible = false;
-        }
-    }
-
-    private List<VillagerMarketContainer.MerchantRecipeInfo> getRecipes() {
-        List<VillagerMarketContainer.MerchantRecipeInfo> recipes = Lists.newArrayList();
-
-        List<ItemStack> inventory = this.container.getPlayerInventory();
-        for(VillagerMarketContainer.MerchantRecipeInfo recipe : this.container.getRecipes(this.selectedVillagerType)) {
-            if (!this.showAllRecipes && (0 == recipe.getUses(inventory, true))) {
-                continue;
-            }
-
-            recipes.add(recipe);
-        }
-
-        return recipes;
+        this.currentRecipe = recipeInfo;
+        boolean hasRecipe = (recipeInfo != null);
+        this.btnOnce.visible = hasRecipe;
+        this.btnMax.visible = hasRecipe;
     }
 
     @Override
     protected void drawGuiContainerBackgroundLayer(float partialTicks, int mouseX, int mouseY) {
         GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
 
-        this.mc.getTextureManager().bindTexture(VillagerMarketScreen.BACKGROUND);
+        this.mc.getTextureManager().bindTexture(BACKGROUND);
         this.drawTexturedModalRect(this.guiLeft, this.guiTop, 0, 0, 256, 209);
 
         this.drawnStacks = Lists.newArrayList();
         this.list.drawScreen(mouseX, mouseY, partialTicks);
         this.listRecipes.drawScreen(mouseX, mouseY, partialTicks);
-
-        // GuiOptionButton btn = new GuiOptionButton(42, 0, 0, 20, 100, "only available");
         this.btn.drawButton(this.mc, mouseX, mouseY, partialTicks);
 
         if (this.currentRecipe != null) {
-            List<ItemStack> inventory = VillagerMarketScreen.this.container.getPlayerInventory();
+            List<ItemStack> inventory = getCachedInventory();
             MerchantRecipe recipe = this.currentRecipe.recipe;
 
             RenderHelper.enableGUIStandardItemLighting();
@@ -337,20 +351,20 @@ public class VillagerMarketScreen extends GuiContainer {
 
             int times = VillagerMarketMod.getAmountOf(inventory, recipe.getItemToBuy(), true, true);
             if (recipe.hasSecondItemToBuy()) {
-                times = Math.min(times, VillagerMarketMod.getAmountOf(inventory, recipe.getSecondItemToBuy(), true, true));
+                times = Math.min(times, VillagerMarketMod.getAmountOf(
+                        inventory, recipe.getSecondItemToBuy(), true, true));
             }
 
-            String maxUses = "-1";
-            if (this.currentRecipe != null) {
-                maxUses = String.valueOf(this.currentRecipe.getMaxUses());
-            }
+            this.drawString(this.fontRenderer,
+                    "[" + times + " / " + this.currentRecipe.getMaxUses() + "]",
+                    left + 101,
+                    top + (28 - this.fontRenderer.FONT_HEIGHT) / 2,
+                    0xFFFFFF);
 
-            VillagerMarketScreen.this.drawString(VillagerMarketScreen.this.fontRenderer,
-                    "[" + String.valueOf(times) + " / " + maxUses + "]",
-                    left + 1 + 100, top + (28 - VillagerMarketScreen.this.fontRenderer.FONT_HEIGHT) / 2, 0xFFFFFF);
-
-            int uses = Math.min(this.currentRecipe.getUses(inventory, true), this.currentRecipe.getMaxUses());
-            this.btnMax.displayString = "x " + String.valueOf(uses);
+            int uses = Math.min(
+                    this.currentRecipe.getUses(inventory, true),
+                    this.currentRecipe.getMaxUses());
+            this.btnMax.displayString = "x " + uses;
             this.btnOnce.enabled = (uses > 0);
             this.btnMax.enabled = (uses > 0);
 
@@ -362,9 +376,12 @@ public class VillagerMarketScreen extends GuiContainer {
     @Override
     protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
         if (this.drawnStacks != null) {
-            for(ItemStackSlotInfo info : this.drawnStacks) {
-                if (!info.stack.isEmpty() && (mouseX >= info.x) && (mouseX <= info.r()) && (mouseY >= info.y) && (mouseY <= info.b())) {
-                    super.renderToolTip(info.stack, mouseX - this.getGuiLeft(), mouseY - this.getGuiTop());
+            for (ItemStackSlotInfo info : this.drawnStacks) {
+                if (!info.stack.isEmpty()
+                        && (mouseX >= info.x) && (mouseX <= info.r())
+                        && (mouseY >= info.y) && (mouseY <= info.b())) {
+                    super.renderToolTip(info.stack,
+                            mouseX - this.getGuiLeft(), mouseY - this.getGuiTop());
                     break;
                 }
             }
@@ -372,10 +389,8 @@ public class VillagerMarketScreen extends GuiContainer {
     }
 
     private void drawItemStack(ItemStack stack, int left, int top) {
-        VillagerMarketScreen.this.itemRender.renderItemIntoGUI(
-                stack, left, top);
-        VillagerMarketScreen.this.itemRender.renderItemOverlays(VillagerMarketScreen.this.fontRenderer,
-                stack, left, top);
+        this.itemRender.renderItemIntoGUI(stack, left, top);
+        this.itemRender.renderItemOverlays(this.fontRenderer, stack, left, top);
 
         if (this.drawnStacks != null) {
             this.drawnStacks.add(new ItemStackSlotInfo(stack, left, top));
@@ -388,9 +403,11 @@ public class VillagerMarketScreen extends GuiContainer {
         int mouseY = this.height - Mouse.getEventY() * this.height / this.mc.displayHeight - 1;
 
         super.handleMouseInput();
-        if (this.list != null)
+        if (this.list != null) {
             this.list.handleMouseInput(mouseX, mouseY);
-        if (this.listRecipes != null)
+        }
+        if (this.listRecipes != null) {
             this.listRecipes.handleMouseInput(mouseX, mouseY);
+        }
     }
 }

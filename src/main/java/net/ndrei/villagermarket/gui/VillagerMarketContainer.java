@@ -1,13 +1,12 @@
-package net.ndrei.villagermarket;
+package net.ndrei.villagermarket.gui;
 
+import net.ndrei.villagermarket.Config;
 import com.google.common.collect.Lists;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityXPOrb;
 import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.InventoryHelper;
 import net.minecraft.item.ItemStack;
@@ -19,47 +18,50 @@ import net.minecraft.village.MerchantRecipe;
 import net.minecraft.village.MerchantRecipeList;
 import net.minecraft.village.Village;
 import net.minecraft.world.World;
-import net.minecraftforge.common.util.Constants;
-import net.minecraftforge.items.ItemHandlerHelper;
 
-import javax.swing.*;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Created by CF on 2017-02-21.
- */
 public class VillagerMarketContainer extends Container {
-    private EntityPlayer player;
+    private final EntityPlayer player;
 
     private List<EntityVillager> villagers = null;
+
     private List<VillagerInfo> villagerInfos = null;
+
     private List<String> villagerTypes;
 
     VillagerMarketContainer(World world, BlockPos pos, EntityPlayer player) {
         this.player = player;
 
-        int radius = 16;
+        int radius = Config.defaultSearchRadius;
         Village village = world.getVillageCollection().getNearestVillage(pos, radius);
         if (village != null) {
             pos = village.getCenter();
             radius = village.getVillageRadius();
         }
+
+        int yRadius = Math.min(radius, Config.maxVerticalSearchRadius);
+
         AxisAlignedBB bb = new AxisAlignedBB(
-                pos.east(radius).south(radius).down(radius),
-                pos.west(radius).north(radius).up(radius));
+                pos.east(radius).south(radius).down(yRadius),
+                pos.west(radius).north(radius).up(yRadius));
 
         this.villagers = Lists.newArrayList();
         this.villagerTypes = Lists.newArrayList();
-        for(EntityVillager villager : world.getEntitiesWithinAABB(EntityVillager.class, bb)) {
+        for (EntityVillager villager : world.getEntitiesWithinAABB(EntityVillager.class, bb)) {
             String villagerName = villager.getDisplayName().getFormattedText();
             if (!this.villagerTypes.contains(villagerName)) {
                 this.villagerTypes.add(villagerName);
             }
-            // VillagerMarketMod.logger.info(villagerName + ": " + String.valueOf(villager.getEntityId() + " - " + villager.getProfessionForge().getRegistryName().toString()));
             this.villagers.add(villager);
         }
         this.villagerTypes.sort(String::compareTo);
+
+        if (VillagerMarketMod.logger != null) {
+            VillagerMarketMod.logger.debug("Villager Market found {} villagers in radius {} at {}",
+                    this.villagers.size(), radius, pos);
+        }
     }
 
     VillagerMarketContainer(EntityPlayer player) {
@@ -68,20 +70,24 @@ public class VillagerMarketContainer extends Container {
         this.villagerTypes = Lists.newArrayList();
 
         NBTTagCompound message = new NBTTagCompound();
-        message.setInteger("LOAD", 42);
+        message.setInteger(Constants.NBT_KEY_LOAD, 42);
         VillagerMarketMod.sendMessageToServer(message);
     }
 
     void readServerCompound(NBTTagCompound compound) {
-        NBTTagList list = compound.getTagList("villagers", Constants.NBT.TAG_COMPOUND);
+        NBTTagList list = compound.getTagList(Constants.NBT_KEY_VILLAGERS,
+                net.minecraftforge.common.util.Constants.NBT.TAG_COMPOUND);
+
         final List<VillagerInfo> infos = Lists.newArrayList();
         final List<String> types = Lists.newArrayList();
-        for(int index = 0; index < list.tagCount(); index++) {
+
+        for (int index = 0; index < list.tagCount(); index++) {
             NBTTagCompound v = list.getCompoundTagAt(index);
 
-            String profession = v.getString("profession");
-            int villagerId = v.getInteger("entityId");
-            MerchantRecipeList recipes = new MerchantRecipeList(v.getCompoundTag("recipes"));
+            String profession = v.getString(Constants.NBT_KEY_PROFESSION);
+            int villagerId = v.getInteger(Constants.NBT_KEY_ENTITY_ID);
+            MerchantRecipeList recipes = new MerchantRecipeList(
+                    v.getCompoundTag(Constants.NBT_KEY_RECIPES));
 
             if (!types.contains(profession)) {
                 types.add(profession);
@@ -89,12 +95,13 @@ public class VillagerMarketContainer extends Container {
 
             infos.add(new VillagerInfo(profession, villagerId, recipes));
         }
+
         this.villagerInfos = infos;
         this.villagerTypes = types;
     }
 
     @Override
-    public boolean canInteractWith(@SuppressWarnings("NullableProblems") EntityPlayer playerIn) {
+    public boolean canInteractWith(EntityPlayer playerIn) {
         return (playerIn == this.player);
     }
 
@@ -107,18 +114,20 @@ public class VillagerMarketContainer extends Container {
 
         if (this.villagers != null) {
             for (EntityVillager villager : this.villagers) {
-                if ((villagerTypeFilter == null) || (villagerTypeFilter.length() == 0)
+                if ((villagerTypeFilter == null) || (villagerTypeFilter.isEmpty())
                         || (Objects.equals(villager.getDisplayName().getFormattedText(), villagerTypeFilter))) {
-                    int index = 0;
-                    for (MerchantRecipe recipe : Objects.requireNonNull(villager.getRecipes(this.player)).toArray(new MerchantRecipe[0])) {
-                        recipes.add(new MerchantRecipeInfo(villager, villager.getEntityId(), recipe, index++, this));
+                    MerchantRecipeList recipeList = villager.getRecipes(this.player);
+                    if (recipeList != null) {
+                        int index = 0;
+                        for (MerchantRecipe recipe : recipeList) {
+                            recipes.add(new MerchantRecipeInfo(villager, villager.getEntityId(), recipe, index++, this));
+                        }
                     }
                 }
             }
-        }
-        else if (this.villagerInfos != null) {
+        } else if (this.villagerInfos != null) {
             for (VillagerInfo villager : this.villagerInfos) {
-                if ((villagerTypeFilter == null) || (villagerTypeFilter.length() == 0)
+                if ((villagerTypeFilter == null) || (villagerTypeFilter.isEmpty())
                         || (Objects.equals(villager.profession, villagerTypeFilter))) {
                     int index = 0;
                     for (MerchantRecipe recipe : villager.recipes) {
@@ -136,39 +145,62 @@ public class VillagerMarketContainer extends Container {
     }
 
     void processMessageFromClient(NBTTagCompound compound) {
-        int uses = compound.getInteger("uses");
-        int villagerId = compound.getInteger("villagerId");
-        int recipeId = compound.getInteger("recipeId");
+        int uses = compound.getInteger(Constants.NBT_KEY_USES);
+        int villagerId = compound.getInteger(Constants.NBT_KEY_VILLAGER_ID);
+        int recipeId = compound.getInteger(Constants.NBT_KEY_RECIPE_ID);
+
+        if (uses <= 0) {
+            return;
+        }
 
         Entity raw = this.player.world.getEntityByID(villagerId);
-        if ((raw != null) && (raw instanceof  EntityVillager)) {
-            EntityVillager villager = (EntityVillager)raw;
+        if ((raw != null) && (raw instanceof EntityVillager)) {
+            EntityVillager villager = (EntityVillager) raw;
 
-            MerchantRecipe recipe = villager.getRecipes(this.player).get(recipeId);
+            if (this.villagers != null && !this.villagers.contains(villager)) {
+                VillagerMarketMod.logger.warn("Player '{}' attempted to trade with " +
+                        "out-of-range villager ID {}.", this.player.getName(), villagerId);
+                return;
+            }
+
+            MerchantRecipeList recipes = villager.getRecipes(this.player);
+
+            if (recipes == null || recipeId < 0 || recipeId >= recipes.size()) {
+                VillagerMarketMod.logger.warn("Player '{}' sent invalid recipe ID {} " +
+                        "(max: {}).", this.player.getName(), recipeId,
+                        recipes != null ? recipes.size() - 1 : "null");
+                return;
+            }
+
+            MerchantRecipe recipe = recipes.get(recipeId);
             new MerchantRecipeInfo(villager, villager.getEntityId(), recipe, recipeId, this).useRecipe(uses);
         }
     }
 
     NBTTagCompound getNBTForMessage() {
         NBTTagCompound nbt = new NBTTagCompound();
-
         NBTTagList list = new NBTTagList();
-        for(EntityVillager villager : this.villagers) {
-            NBTTagCompound v = new NBTTagCompound();
 
-            v.setString("profession", villager.getDisplayName().getFormattedText());
-            v.setInteger("entityId", villager.getEntityId());
+        if (this.villagers != null) {
+            for (EntityVillager villager : this.villagers) {
+                NBTTagCompound v = new NBTTagCompound();
+                v.setString(Constants.NBT_KEY_PROFESSION, villager.getDisplayName().getFormattedText());
+                v.setInteger(Constants.NBT_KEY_ENTITY_ID, villager.getEntityId());
 
-            v.setTag("recipes", villager.getRecipes(this.player).getRecipiesAsTags());
+                MerchantRecipeList recipes = villager.getRecipes(this.player);
+                if (recipes != null) {
+                    v.setTag(Constants.NBT_KEY_RECIPES, recipes.getRecipiesAsTags());
+                }
 
-            list.appendTag(v);
+                list.appendTag(v);
+            }
         }
-        nbt.setTag("villagers", list);
 
+        nbt.setTag(Constants.NBT_KEY_VILLAGERS, list);
         return nbt;
     }
 
-    private class VillagerInfo {
+    private static class VillagerInfo {
         final int villagerId;
         final MerchantRecipeList recipes;
         final String profession;
@@ -187,7 +219,8 @@ public class VillagerMarketContainer extends Container {
         final VillagerMarketContainer container;
         final int recipeIndex;
 
-        MerchantRecipeInfo(EntityVillager villager, int villagerId, MerchantRecipe recipe, int recipeIndex, VillagerMarketContainer container) {
+        MerchantRecipeInfo(EntityVillager villager, int villagerId, MerchantRecipe recipe,
+                           int recipeIndex, VillagerMarketContainer container) {
             this.villager = villager;
             this.villagerId = villagerId;
             this.recipe = recipe;
@@ -202,8 +235,8 @@ public class VillagerMarketContainer extends Container {
 
             int uses = VillagerMarketMod.getAmountOf(inventory, this.recipe.getItemToBuy(), true, isCombined);
             if (recipe.hasSecondItemToBuy()) {
-               uses = Math.min(uses,
-                       VillagerMarketMod.getAmountOf(inventory, this.recipe.getSecondItemToBuy(), true, isCombined));
+                uses = Math.min(uses,
+                        VillagerMarketMod.getAmountOf(inventory, this.recipe.getSecondItemToBuy(), true, isCombined));
             }
 
             return uses;
@@ -213,7 +246,6 @@ public class VillagerMarketContainer extends Container {
             if (this.recipe.isRecipeDisabled()) {
                 return 0;
             }
-
             return Math.max(0, this.recipe.getMaxTradeUses() - this.recipe.getToolUses());
         }
 
@@ -221,7 +253,8 @@ public class VillagerMarketContainer extends Container {
             List<ItemStack> inventory = this.container.getPlayerInventory();
 
             uses = Math.min(uses, this.getUses(inventory, true));
-            if (uses == 0) {
+            uses = Math.min(uses, this.getMaxUses());
+            if (uses <= 0) {
                 return;
             }
 
@@ -234,39 +267,41 @@ public class VillagerMarketContainer extends Container {
                 item2Size = item2.getCount() * uses;
             }
 
-            int item1Extracted = VillagerMarketMod.extractFromCombinedInventory(this.container.player.inventory, item1, item1Size);
+            int item1Extracted = VillagerMarketMod.extractFromCombinedInventory(
+                    this.container.player.inventory, item1, item1Size);
             if (item1Extracted != item1Size) {
-                VillagerMarketMod.logger.warn("Could not extract " + String.valueOf(item1Size) + " of " + item1.getDisplayName() + " from player inventory.");
+                VillagerMarketMod.logger.warn("Could not extract {} of '{}' from player inventory " +
+                        "(got {}).", item1Size, item1.getDisplayName(), item1Extracted);
             }
             if (item2Size > 0) {
-                int item2Extracted = VillagerMarketMod.extractFromCombinedInventory(this.container.player.inventory, item2, item2Size);
+                int item2Extracted = VillagerMarketMod.extractFromCombinedInventory(
+                        this.container.player.inventory, item2, item2Size);
                 if (item2Extracted != item2Size) {
-                    VillagerMarketMod.logger.warn("Could not extract " + String.valueOf(item2Size) + " of " + item2.getDisplayName() + " from player inventory.");
+                    VillagerMarketMod.logger.warn("Could not extract {} of '{}' from player inventory " +
+                            "(got {}).", item2Size, item2.getDisplayName(), item2Extracted);
                 }
             }
 
-            for(int use = 0; use < uses; use++) {
+            for (int use = 0; use < uses; use++) {
                 ItemStack result = this.recipe.getItemToSell().copy();
 
-                // try to merge result into existing slots
                 int emptySlot = -1;
-                for(int index = 0; index < this.container.player.inventory.getSizeInventory(); index++) {
+                for (int index = 0; index < this.container.player.inventory.getSizeInventory(); index++) {
                     if (!this.container.player.inventory.isItemValidForSlot(index, result)) {
-                        // TODO: find a way to ignore armor slots for non-armor items
-                        return;
+                        continue;
                     }
 
                     ItemStack inv = this.container.player.inventory.getStackInSlot(index);
                     if (inv.isEmpty() && (emptySlot == -1)) {
                         emptySlot = index;
                     }
-                    else if (!inv.isEmpty() && inv.isItemEqual(result)) {
+                    else if (!inv.isEmpty() && inv.isItemEqual(result)
+                            && ItemStack.areItemStackTagsEqual(inv, result)) {
                         int max = inv.getMaxStackSize();
                         int canInsert = Math.min(Math.min(max, result.getCount()), max - inv.getCount());
                         if (canInsert > 0) {
                             inv.setCount(inv.getCount() + canInsert);
                             this.container.player.inventory.setInventorySlotContents(index, inv);
-
                             result.shrink(canInsert);
                         }
                     }
@@ -279,29 +314,40 @@ public class VillagerMarketContainer extends Container {
                 if (!result.isEmpty()) {
                     if (emptySlot >= 0) {
                         this.container.player.inventory.setInventorySlotContents(emptySlot, result);
-                    }
-                    else {
+                    } else {
                         BlockPos pos = this.container.player.getPosition();
                         InventoryHelper.spawnItemStack(this.container.player.world,
-                                pos.getX(), pos.getY(), pos.getZ(),
-                                result.copy());
-                        VillagerMarketMod.logger.info("Spawned at " + pos.toString() + " : " + result.toString());
+                                pos.getX(), pos.getY(), pos.getZ(), result.copy());
+                        VillagerMarketMod.logger.info("Inventory full. Spawned '{}' at {}.",
+                                result.getDisplayName(), pos);
                     }
                 }
 
-                this.villager.useRecipe(this.recipe);
+                if (this.villager != null) {
+                    this.villager.useRecipe(this.recipe);
+                }
             }
 
-            BlockPos villagerPos = this.villager.getPos();
-            AxisAlignedBB aabb = new AxisAlignedBB(villagerPos.south().east().down(), villagerPos.north().west().up());
-            for (EntityXPOrb xp: this.villager.getWorld().getEntitiesWithinAABB(EntityXPOrb.class, aabb)) {
-                xp.setPosition(this.container.player.posX, this.container.player.posY, this.container.player.posZ);
+            if (this.villager != null) {
+                BlockPos villagerPos = this.villager.getPos();
+                AxisAlignedBB aabb = new AxisAlignedBB(
+                        villagerPos.south().east().down(),
+                        villagerPos.north().west().up());
+                for (EntityXPOrb xp : this.villager.getWorld()
+                        .getEntitiesWithinAABB(EntityXPOrb.class, aabb)) {
+                    xp.setPosition(this.container.player.posX,
+                            this.container.player.posY,
+                            this.container.player.posZ);
+                }
             }
 
             this.container.player.inventory.markDirty();
             this.container.player.inventoryContainer.detectAndSendChanges();
-            ((EntityPlayerMP)this.container.player).sendContainerToPlayer(this.container.player.inventoryContainer);
-            VillagerMarketMod.sendMessageToClient(container.getNBTForMessage(), (EntityPlayerMP) this.container.player);
+            ((EntityPlayerMP) this.container.player).sendContainerToPlayer(
+                    this.container.player.inventoryContainer);
+
+            VillagerMarketMod.sendMessageToClient(
+                    container.getNBTForMessage(), (EntityPlayerMP) this.container.player);
         }
     }
 }

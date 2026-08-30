@@ -1,4 +1,4 @@
-package net.ndrei.villagermarket;
+package net.ndrei.villagermarket.gui;
 
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
@@ -8,31 +8,41 @@ import net.minecraftforge.fml.common.network.IGuiHandler;
 
 import javax.annotation.Nullable;
 
-/**
- * Created by CF on 2017-02-21.
- */
 public class VillagerMarketGuiHandler implements IGuiHandler {
-    private VillagerMarketContainer getContainer(EntityPlayer player, World world, BlockPos pos) {
-        return new VillagerMarketContainer(world, pos, player);
-    }
 
     @Nullable
     @Override
-    public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
-        BlockPos pos = new BlockPos(x, y, z);
-        IBlockState state = world.getBlockState(pos);
-        if (state.getBlock() == VillagerMarketMod.villagerMarket) {
-            return this.getContainer(player, world, pos);
+    public Object getServerGuiElement(int id, EntityPlayer player, World world,
+                                       int x, int y, int z) {
+        if (id != Constants.GUI_ID) {
+            return null;
         }
 
+        BlockPos pos = new BlockPos(x, y, z);
+        IBlockState state = world.getBlockState(pos);
+
+        if (state.getBlock() == VillagerMarketMod.villagerMarket) {
+            return new VillagerMarketContainer(world, pos, player);
+        }
+
+        if (VillagerMarketMod.logger != null) {
+            VillagerMarketMod.logger.warn("Server GUI requested at {} but block is '{}', " +
+                    "expected villager_market.", pos, state.getBlock().getRegistryName());
+        }
         return null;
     }
 
     @Nullable
     @Override
-    public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+    public Object getClientGuiElement(int id, EntityPlayer player, World world,
+                                       int x, int y, int z) {
+        if (id != Constants.GUI_ID) {
+            return null;
+        }
+
         BlockPos pos = new BlockPos(x, y, z);
         IBlockState state = world.getBlockState(pos);
+
         if (state.getBlock() == VillagerMarketMod.villagerMarket) {
             return new VillagerMarketScreen(new VillagerMarketContainer(player));
         }

@@ -1,6 +1,11 @@
-# Villager Market
-[![](http://cf.way2muchnoise.eu/villager-market.svg)](https://minecraft.curseforge.com/projects/villager-market)
-[![](http://cf.way2muchnoise.eu/versions/villager-market.svg)](https://minecraft.curseforge.com/projects/villager-market)
-[![](https://img.shields.io/badge/Discord-MMD%20Cat%20Mods-blue.svg)](https://discord.gg/3ccTHus)
+# Villager Market Continued
 
-A mod that adds one easy to use block for villager trading.
+This fork fixes unreported bugs in the original mod, including the NBT error
+
+This fork also includes textures created by Luke616, which are more Vanilla-style. All credit goes to him for creating these textures
+
+## Features
+
+- Includes some optimizations compared to the original mod
+- Includes a setting that lets you change the block radius limit within which a block can capture a trade (without having to modify the source code)
+- Fixes 11 bugs in the source code and 4 in the game
