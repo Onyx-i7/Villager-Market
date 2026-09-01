@@ -1,6 +1,8 @@
 package net.ndrei.villagermarket.gui;
 
 import net.ndrei.villagermarket.Config;
+import net.ndrei.villagermarket.Constants;
+import net.ndrei.villagermarket.VillagerMarketMod;
 import com.google.common.collect.Lists;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityXPOrb;
@@ -18,7 +20,9 @@ import net.minecraft.village.MerchantRecipe;
 import net.minecraft.village.MerchantRecipeList;
 import net.minecraft.village.Village;
 import net.minecraft.world.World;
+import net.ndrei.villagermarket.network.VillagerMarketPacketClient;
 
+import javax.annotation.Nonnull;
 import java.util.List;
 import java.util.Objects;
 
@@ -36,10 +40,8 @@ public class VillagerMarketContainer extends Container {
 
         int radius = Config.defaultSearchRadius;
         Village village = world.getVillageCollection().getNearestVillage(pos, radius);
-        if (village != null) {
-            pos = village.getCenter();
-            radius = village.getVillageRadius();
-        }
+        pos = village.getCenter();
+        radius = village.getVillageRadius();
 
         int yRadius = Math.min(radius, Config.maxVerticalSearchRadius);
 
@@ -101,7 +103,7 @@ public class VillagerMarketContainer extends Container {
     }
 
     @Override
-    public boolean canInteractWith(EntityPlayer playerIn) {
+    public boolean canInteractWith(@Nonnull EntityPlayer playerIn) {
         return (playerIn == this.player);
     }
 
@@ -144,7 +146,7 @@ public class VillagerMarketContainer extends Container {
         return VillagerMarketMod.getCombinedInventory(this.player.inventory);
     }
 
-    void processMessageFromClient(NBTTagCompound compound) {
+    public void processMessageFromClient(NBTTagCompound compound) {
         int uses = compound.getInteger(Constants.NBT_KEY_USES);
         int villagerId = compound.getInteger(Constants.NBT_KEY_VILLAGER_ID);
         int recipeId = compound.getInteger(Constants.NBT_KEY_RECIPE_ID);
@@ -154,7 +156,7 @@ public class VillagerMarketContainer extends Container {
         }
 
         Entity raw = this.player.world.getEntityByID(villagerId);
-        if ((raw != null) && (raw instanceof EntityVillager)) {
+        if ((raw instanceof EntityVillager)) {
             EntityVillager villager = (EntityVillager) raw;
 
             if (this.villagers != null && !this.villagers.contains(villager)) {
@@ -177,7 +179,7 @@ public class VillagerMarketContainer extends Container {
         }
     }
 
-    NBTTagCompound getNBTForMessage() {
+    public NBTTagCompound getNBTForMessage() {
         NBTTagCompound nbt = new NBTTagCompound();
         NBTTagList list = new NBTTagList();
 
@@ -228,15 +230,15 @@ public class VillagerMarketContainer extends Container {
             this.container = container;
         }
 
-        int getUses(List<ItemStack> inventory, boolean isCombined) {
+        int getUses(List<ItemStack> inventory) {
             if (this.recipe.isRecipeDisabled() || (this.recipe.getMaxTradeUses() == 0)) {
                 return 0;
             }
 
-            int uses = VillagerMarketMod.getAmountOf(inventory, this.recipe.getItemToBuy(), true, isCombined);
+            int uses = VillagerMarketMod.getAmountOf(inventory, this.recipe.getItemToBuy(), true, true);
             if (recipe.hasSecondItemToBuy()) {
                 uses = Math.min(uses,
-                        VillagerMarketMod.getAmountOf(inventory, this.recipe.getSecondItemToBuy(), true, isCombined));
+                        VillagerMarketMod.getAmountOf(inventory, this.recipe.getSecondItemToBuy(), true, true));
             }
 
             return uses;
@@ -252,7 +254,7 @@ public class VillagerMarketContainer extends Container {
         void useRecipe(int uses) {
             List<ItemStack> inventory = this.container.getPlayerInventory();
 
-            uses = Math.min(uses, this.getUses(inventory, true));
+            uses = Math.min(uses, this.getUses(inventory));
             uses = Math.min(uses, this.getMaxUses());
             if (uses <= 0) {
                 return;
@@ -347,7 +349,7 @@ public class VillagerMarketContainer extends Container {
                     this.container.player.inventoryContainer);
 
             VillagerMarketMod.sendMessageToClient(
-                    container.getNBTForMessage(), (EntityPlayerMP) this.container.player);
+                    new VillagerMarketPacketClient(container.getNBTForMessage()), (EntityPlayerMP) this.container.player);
         }
     }
 }

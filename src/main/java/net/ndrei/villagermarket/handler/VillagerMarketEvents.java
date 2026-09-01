@@ -1,5 +1,6 @@
 package net.ndrei.villagermarket.handler;
 
+import net.ndrei.villagermarket.VillagerMarketMod;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraftforge.client.event.ModelRegistryEvent;

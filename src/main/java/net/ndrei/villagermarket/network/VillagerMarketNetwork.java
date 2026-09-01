@@ -3,6 +3,9 @@ package net.ndrei.villagermarket.network;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.MinecraftServer;
 import net.ndrei.villagermarket.Constants;
+import net.ndrei.villagermarket.VillagerMarketMod;
+import net.ndrei.villagermarket.gui.VillagerMarketContainer;
+import net.ndrei.villagermarket.gui.VillagerMarketScreen;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
@@ -29,7 +32,7 @@ public class VillagerMarketNetwork {
 
                     if (message.getCompound().hasKey(Constants.NBT_KEY_LOAD, net.minecraftforge.common.util.Constants.NBT.TAG_INT)) {
                         VillagerMarketMod.sendMessageToClient(
-                                container.getNBTForMessage(),
+                                new VillagerMarketPacketClient(container.getNBTForMessage()),
                                 ctx.getServerHandler().player);
                     } else {
                         container.processMessageFromClient(message.getCompound());

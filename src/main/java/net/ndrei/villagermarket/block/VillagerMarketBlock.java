@@ -1,5 +1,7 @@
 package net.ndrei.villagermarket.block;
 
+import net.ndrei.villagermarket.Constants;
+import net.ndrei.villagermarket.VillagerMarketMod;
 import net.minecraft.block.Block;
 import net.minecraft.block.SoundType;
 import net.minecraft.block.material.MapColor;
@@ -18,6 +20,8 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraftforge.registries.IForgeRegistry;
 
+import java.util.Objects;
+
 public class VillagerMarketBlock extends Block {
     public VillagerMarketBlock() {
         super(Material.WOOD, MapColor.BROWN);
@@ -27,22 +31,22 @@ public class VillagerMarketBlock extends Block {
         this.setHarvestLevel("axe", 0);
     }
 
-    void registerBlock(IForgeRegistry<Block> registry) {
+    public void registerBlock(IForgeRegistry<Block> registry) {
         this.setRegistryName(Constants.MOD_ID, "villager_market");
         this.setTranslationKey(Constants.MOD_ID + ".villager_market");
         registry.register(this);
     }
 
-    void registerItem(IForgeRegistry<Item> registry) {
-        registry.register(new ItemBlock(this).setRegistryName(this.getRegistryName()));
+    public void registerItem(IForgeRegistry<Item> registry) {
+        registry.register(new ItemBlock(this).setRegistryName(Objects.requireNonNull(this.getRegistryName())));
     }
 
     @SideOnly(Side.CLIENT)
-    void registerRenderer() {
+    public void registerRenderer() {
         ModelLoader.setCustomModelResourceLocation(
                 Item.getItemFromBlock(this),
                 0,
-                new ModelResourceLocation(this.getRegistryName(), "inventory")
+                new ModelResourceLocation(Objects.requireNonNull(this.getRegistryName()), "inventory")
         );
     }
 

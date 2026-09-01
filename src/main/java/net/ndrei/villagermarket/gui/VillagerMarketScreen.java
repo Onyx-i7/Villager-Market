@@ -17,6 +17,7 @@ import net.ndrei.villagermarket.Constants;
 import net.ndrei.villagermarket.VillagerMarketMod;
 import org.lwjgl.input.Mouse;
 
+import javax.annotation.Nonnull;
 import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
@@ -90,7 +91,7 @@ public class VillagerMarketScreen extends GuiContainer {
 
             for (VillagerMarketContainer.MerchantRecipeInfo recipe :
                     this.container.getRecipes(this.selectedVillagerType)) {
-                if (!this.showAllRecipes && (0 == recipe.getUses(inventory, true))) {
+                if (!this.showAllRecipes && (0 == recipe.getUses(inventory))) {
                     continue;
                 }
                 recipes.add(recipe);
@@ -103,7 +104,7 @@ public class VillagerMarketScreen extends GuiContainer {
         return this.cachedRecipes;
     }
 
-    void readServerCompound(NBTTagCompound compound) {
+    public void readServerCompound(NBTTagCompound compound) {
         this.container.readServerCompound(compound);
         invalidateCache();
 
@@ -277,7 +278,7 @@ public class VillagerMarketScreen extends GuiContainer {
             public void setEntryValue(int id, float value) { }
 
             @Override
-            public void setEntryValue(int id, String value) { }
+            public void setEntryValue(int id, @Nonnull String value) { }
         }, 42, guiLeft + 5, guiTop + 152, "Show All", true);
         this.btn.setWidth(90);
         this.addButton(this.btn);
@@ -292,8 +293,8 @@ public class VillagerMarketScreen extends GuiContainer {
     }
 
     @Override
-    protected void actionPerformed(GuiButton button) throws IOException {
-        if ((button == null) || (this.currentRecipe == null)) {
+    protected void actionPerformed(@Nonnull GuiButton button) throws IOException {
+        if (this.currentRecipe == null) {
             return;
         }
 
@@ -362,7 +363,7 @@ public class VillagerMarketScreen extends GuiContainer {
                     0xFFFFFF);
 
             int uses = Math.min(
-                    this.currentRecipe.getUses(inventory, true),
+                    this.currentRecipe.getUses(inventory),
                     this.currentRecipe.getMaxUses());
             this.btnMax.displayString = "x " + uses;
             this.btnOnce.enabled = (uses > 0);

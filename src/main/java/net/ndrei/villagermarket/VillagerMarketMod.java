@@ -1,6 +1,9 @@
 package net.ndrei.villagermarket;
 
-import net.ndrei.villagermarket.Config;
+import net.ndrei.villagermarket.block.VillagerMarketBlock;
+import net.ndrei.villagermarket.network.*;
+import net.ndrei.villagermarket.handler.VillagerMarketEvents;
+import net.ndrei.villagermarket.gui.VillagerMarketGuiHandler;
 
 import java.util.List;
 
@@ -61,7 +64,7 @@ public class VillagerMarketMod {
         logger.info("Villager Market Continued initialized.");
     }
 
-    static List<ItemStack> getCombinedInventory(IInventory inventory) {
+    public static List<ItemStack> getCombinedInventory(IInventory inventory) {
         List<ItemStack> list = Lists.newArrayList();
         for (int i = 0; i < inventory.getSizeInventory(); i++) {
             ItemStack stack = inventory.getStackInSlot(i);
@@ -85,7 +88,7 @@ public class VillagerMarketMod {
         return list;
     }
 
-    static int extractFromCombinedInventory(IInventory inventory, ItemStack stack, int amount) {
+    public static int extractFromCombinedInventory(IInventory inventory, ItemStack stack, int amount) {
         if (stack.isEmpty()) {
             return 0;
         }
@@ -113,7 +116,7 @@ public class VillagerMarketMod {
         return taken;
     }
 
-    static int getAmountOf(List<ItemStack> stacks, ItemStack stack, boolean fullCount, boolean isCombined) {
+    public static int getAmountOf(List<ItemStack> stacks, ItemStack stack, boolean fullCount, boolean isCombined) {
         int amount = 0;
         if (!stack.isEmpty() && (stacks != null)) {
             for (ItemStack s : stacks) {
@@ -131,7 +134,7 @@ public class VillagerMarketMod {
         return amount;
     }
 
-    static void sendMessageToServer(NBTTagCompound message) {
+    public static void sendMessageToServer(NBTTagCompound message) {
         if (VillagerMarketMod.instance != null && VillagerMarketMod.instance.networkWrapper != null) {
             VillagerMarketMod.instance.networkWrapper.sendToServer(new VillagerMarketPacketServer(message));
         }
@@ -143,7 +146,7 @@ public class VillagerMarketMod {
         }
     }
 
-    static void sendMessageToClient(VillagerMarketPacketClient message, EntityPlayerMP player) {
+    public static void sendMessageToClient(VillagerMarketPacketClient message, EntityPlayerMP player) {
         if (VillagerMarketMod.instance != null && VillagerMarketMod.instance.networkWrapper != null && player != null) {
             VillagerMarketMod.instance.networkWrapper.sendTo(message, player);
         }

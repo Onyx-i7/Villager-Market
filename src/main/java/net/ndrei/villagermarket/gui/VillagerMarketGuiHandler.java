@@ -1,5 +1,7 @@
 package net.ndrei.villagermarket.gui;
 
+import net.ndrei.villagermarket.Constants;
+import net.ndrei.villagermarket.VillagerMarketMod;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.math.BlockPos;

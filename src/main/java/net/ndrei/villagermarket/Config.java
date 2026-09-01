@@ -6,16 +6,14 @@ import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import java.io.File;
 
 public class Config {
-    private static Configuration config;
 
     public static int defaultSearchRadius = 16;
     public static int maxVerticalSearchRadius = 64;
-    public static boolean enableSorting = true;
     public static boolean showUnavailableTrades = true;
 
     public static void init(FMLPreInitializationEvent event) {
         File configFile = event.getSuggestedConfigurationFile();
-        config = new Configuration(configFile);
+        Configuration config = new Configuration(configFile);
         config.load();
 
         defaultSearchRadius = config.getInt(
