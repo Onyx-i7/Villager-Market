@@ -12,4 +12,10 @@ This fork fixes unreported bugs in the original mod, including the NBT error. It
 
 - [ ] Add compatibility with mods like Game Stage and others
 
-This is my current plan, but if you have any other ideas, let me know and I’ll see if I can add them in a future update
+This is my current plan, but if you have any other ideas, let me know, and I’ll see if I can add them in a future update
+
+### **Authors & Contributors**
+
+* **Face_of_Cat**: Creator of the original *Villager Market* mod
+* **Onyx_i7**: Developer of this fork, responsible for performance optimizations, and maintenance
+* **Luke616**: Creator of the vanilla-style block and inventory textures

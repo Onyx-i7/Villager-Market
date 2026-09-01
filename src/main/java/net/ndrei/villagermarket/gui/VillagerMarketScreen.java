@@ -293,7 +293,7 @@ public class VillagerMarketScreen extends GuiContainer {
     }
 
     @Override
-    protected void actionPerformed(@Nonnull GuiButton button) throws IOException {
+    protected void actionPerformed(@Nonnull GuiButton button) {
         if (this.currentRecipe == null) {
             return;
         }
